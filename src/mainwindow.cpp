@@ -82,6 +82,19 @@ void DrawStr(HDC dc, HFONT font, const std::wstring& s, RECT rc, COLORREF color,
 
 // `secret`: keeps the text out of the Windows clipboard history (Win+V) and
 // cloud clipboard sync.
+// Tooltip text of a preset in the Apply preset menu.
+std::wstring ConfigTip(const Ipv4Config& c) {
+    std::wstring s = c.dhcp ? L"DHCP" : L"Static";
+    for (const auto& a : c.addresses) s += L"\nIP " + ip::Format(a) + L"  (" + ip::PrefixToMask(a.prefix) + L")";
+    for (const auto& g : c.gateways) s += L"\nGateway " + g;
+    if (c.dhcp && c.autoDns) s += L"\nDNS automatic";
+    else if (!c.dns.empty()) {
+        s += L"\nDNS ";
+        for (size_t i = 0; i < c.dns.size(); ++i) s += (i ? L", " : L"") + c.dns[i];
+    }
+    return s;
+}
+
 bool CopyToClipboard(HWND owner, const std::wstring& text, bool secret = false) {
     if (!OpenClipboard(owner)) return false;
     EmptyClipboard();
@@ -378,6 +391,8 @@ LRESULT MainWindow::Handle(UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_DISPLAYCHANGE:
     case WM_SETTINGCHANGE: Relayout(); return 0;
+    case WM_MENUSELECT: OnMenuSelect(LOWORD(wp), HIWORD(wp), reinterpret_cast<HMENU>(lp)); break;
+    case WM_EXITMENULOOP: OnMenuSelect(0, 0xFFFF, nullptr); break;
     case WM_SETCURSOR:
         if (LOWORD(lp) == HTCLIENT) {
             const Hit& h = m_hover;
@@ -2287,6 +2302,52 @@ void MainWindow::ShowTrayMenu() {
     }
 }
 
+// Shows the configuration of a preset next to its entry in the Apply preset
+// menu. Menus have no tooltips of their own, so this is a tracking tooltip
+// placed beside the highlighted item.
+void MainWindow::OnMenuSelect(UINT item, UINT flags, HMENU menu) {
+    const UINT preset = item - IDM_APPLY_PRESET_BASE;
+    const bool show = menu && flags != 0xFFFF && !(flags & (MF_POPUP | MF_GRAYED | MF_DISABLED)) &&
+                      item >= IDM_APPLY_PRESET_BASE && preset < m_settings.presets.size();
+    if (!m_menuTip) {
+        if (!show) return;
+        m_menuTip = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_NOPREFIX | TTS_ALWAYSTIP,
+                                    CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, m_hwnd, nullptr,
+                                    m_inst, nullptr);
+        TOOLINFOW ti{sizeof(ti)};
+        ti.uFlags = TTF_TRACK | TTF_ABSOLUTE;
+        ti.hwnd = m_hwnd;
+        ti.uId = 1;
+        ti.lpszText = const_cast<wchar_t*>(L"");
+        SendMessageW(m_menuTip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&ti));
+    }
+    TOOLINFOW ti{sizeof(ti)};
+    ti.hwnd = m_hwnd;
+    ti.uId = 1;
+    if (!show) {
+        SendMessageW(m_menuTip, TTM_TRACKACTIVATE, FALSE, reinterpret_cast<LPARAM>(&ti));
+        return;
+    }
+    RECT rc;
+    if (!GetMenuItemRect(nullptr, menu, preset, &rc)) return;  // presets are the submenu's items, in order
+    const std::wstring text = ConfigTip(m_settings.presets[preset].cfg);
+    ti.lpszText = const_cast<wchar_t*>(text.c_str());
+    SendMessageW(m_menuTip, TTM_SETMAXTIPWIDTH, 0, S(400));
+    SendMessageW(m_menuTip, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&ti));
+    // Right of the item, or left of the menu when that runs off the monitor.
+    const DWORD size = (DWORD)SendMessageW(m_menuTip, TTM_GETBUBBLESIZE, 0, reinterpret_cast<LPARAM>(&ti));
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfoW(MonitorFromRect(&rc, MONITOR_DEFAULTTONEAREST), &mi);
+    int x = rc.right + S(4);
+    if (x + (int)LOWORD(size) > mi.rcWork.right) {
+        RECT mr;
+        GetWindowRect(WindowFromPoint({rc.left, rc.top}), &mr);
+        x = std::min<int>(rc.left, mr.left) - (int)LOWORD(size) - S(4);
+    }
+    SendMessageW(m_menuTip, TTM_TRACKPOSITION, 0, MAKELPARAM(x, rc.top));
+    SendMessageW(m_menuTip, TTM_TRACKACTIVATE, TRUE, reinterpret_cast<LPARAM>(&ti));
+}
+
 void MainWindow::ShowAdapterMenu(int ai, POINT screen) {
     if (ai < 0 || ai >= (int)m_adapters.size()) return;
     const Adapter a = m_adapters[ai];  // copy: the list may refresh while the menu is open
@@ -2587,13 +2648,18 @@ void MainWindow::ShowScanMenu(Adapter a, int index) {
     const std::wstring target = ip::FormatIpv4(network) + L"/" + std::to_wstring(prefix);
     const bool tooLarge = prefix < scan::kMinPrefix;
     const UINT state = tooLarge ? MF_GRAYED : 0;
+    const std::wstring count = std::to_wstring(1ull << (32 - prefix)) + L" addresses";
 
     HMENU menu = CreatePopupMenu();
     AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, (L"Scan " + target).c_str());
     if (tooLarge)
         AppendMenuW(menu, MF_STRING | MF_GRAYED, 0,
-                    (L"Subnet is larger than /24 (" + std::to_wstring(1ull << (32 - prefix)) + L" addresses); not scanned")
+                    (L"Subnet is larger than /" + std::to_wstring(scan::kMinPrefix) + L" (" + count +
+                     L"); not scanned")
                         .c_str());
+    else if (prefix < scan::kQuickPrefix)
+        AppendMenuW(menu, MF_STRING | MF_GRAYED, 0,
+                    (count + L": the scan takes longer (up to a few minutes)").c_str());
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING | state, IDM_SCAN_ARP, L"ARP scan");
     AppendMenuW(menu, MF_STRING | state, IDM_SCAN_PING, L"Ping scan");
@@ -2645,7 +2711,7 @@ void MainWindow::StartScan(const Adapter& a, int index, scan::Kind kind, uint32_
     m_scanCancel = cancel;
 
     JobOptions opts;
-    opts.timeoutMs = scan::kScanTimeoutMs;
+    opts.timeoutMs = scan::TimeoutMs(prefix);
     opts.simulateInDemo = false;
     opts.onSuccess = [this, result, kind, target, what, port] {
         const auto& r = *result;

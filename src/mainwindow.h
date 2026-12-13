@@ -183,6 +183,7 @@ private:
     // menus
     void ShowTrayMenu();
     void ShowAdapterMenu(int ai, POINT screen);
+    void OnMenuSelect(UINT item, UINT flags, HMENU menu);  // preset config tooltip in Apply preset
     void ShowHostMenu(int rowIndex, POINT screen);
     void ShowActionMenu(int rowIndex, POINT screen);  // action row: copy password (only when one is stored)  // host or group row: ping on/off, export; HOSTS: export
     void SetHostPing(int i, bool on);  // caller saves and syncs the pinger
@@ -213,6 +214,7 @@ private:
 
     HINSTANCE m_inst = nullptr;
     HWND m_hwnd = nullptr, m_edit = nullptr, m_tooltip = nullptr;
+    HWND m_menuTip = nullptr;  // created on first use by OnMenuSelect
     UINT m_dpi = 96;
     Metrics M{};
     HFONT m_font = nullptr, m_fontBold = nullptr, m_fontSmall = nullptr, m_fontIcon = nullptr;

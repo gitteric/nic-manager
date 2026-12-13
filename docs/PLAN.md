@@ -167,7 +167,7 @@ Behaviour I chose where your list left it open:
 - Switching DHCP on also switches DNS back to automatic. Auto DNS off keeps the current DNS servers as static ones.
 - Your list gave the DNS rows a switch and a trash icon. I read the switch as a pencil, so DNS servers are edited like IPs, and only while Auto DNS is off.
 - Gateways get a trash icon too, because a gateway is optional. Each list has a + in its caption to add an entry, shown only while that list is editable. DNS is limited to two servers.
-- Presets also have **Apply preset ▸** in the adapter context menu, because saving them is only half the job.
+- Presets also have **Apply preset ▸** in the adapter context menu, because saving them is only half the job. Hovering an entry shows the preset's configuration in a tooltip (menus have none of their own: a tracking tooltip follows `WM_MENUSELECT`).
 - Address input accepts `10.0.0.5/16`, `10.0.0.5 255.255.0.0` or `10.0.0.5` (which means /24).
 - Hosts accept a plain IPv4 address or an RFC 1123 host name: a single label (`nas01`) or a domain name whose top-level label starts with a letter (`srv.example.com`). `10.0.0`, `010.0.0.1`, `192.168.1.5a`, `a..b` and `bad_host` are rejected. Hosts saved by earlier versions are loaded with the older, looser rule so none is lost.
 
@@ -234,7 +234,7 @@ Full backup (tray menu Export > All, Import > All):
 
 ### Subnet scans
 
-Each adapter IP address row has a scan button (magnifier) that offers ARP, ping or a TCP port check of that address's subnet, limited to /24 or smaller (larger subnets show a hint instead). `src/scan.cpp` needs no external tool, no Npcap and no administrator rights. It probes 64 addresses at a time, one try each:
+Each adapter IP address row has a scan button (magnifier) that offers ARP, ping or a TCP port check of that address's subnet, limited to /20 or smaller (larger subnets show a hint instead; /23 to /20 show a note that the scan takes longer, and get 256 parallel probes and a 10 minute limit instead of 3). `src/scan.cpp` needs no external tool, no Npcap and no administrator rights. It probes 64 addresses at a time, one try each:
 
 | Scan | Probe per address |
 |---|---|

@@ -29,9 +29,14 @@ struct ScanResult {
     bool cancelled = false, timedOut = false;
 };
 
-constexpr int kMinPrefix = 24;  // larger subnets are not scanned
-constexpr int kParallel = 64;   // probes at a time
-constexpr DWORD kScanTimeoutMs = 180000;
+constexpr int kMinPrefix = 20;    // larger subnets are not scanned
+constexpr int kQuickPrefix = 24;  // larger subnets get a "takes longer" note
+
+// Probes at a time: more for large subnets, where most addresses do not
+// answer and each one costs the full timeout (SendARP: about 3 s).
+inline int Parallel(size_t targets) { return targets <= 256 ? 64 : 256; }
+// Whole scan: a /20 by ARP needs about a minute, most of it waiting.
+inline DWORD TimeoutMs(int prefix) { return prefix >= kQuickPrefix ? 180000 : 600000; }
 
 const wchar_t* KindName(Kind kind);  // "ARP", "ping", "TCP"
 

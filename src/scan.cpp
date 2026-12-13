@@ -230,7 +230,7 @@ netcmd::JobResult Scan(Kind kind, uint32_t network, int prefix, uint32_t source,
         }
     };
     ForEachParallel(
-        targets.size(), kParallel,
+        targets.size(), Parallel(targets.size()),
         [&](size_t i) {
             const uint32_t ip = targets[i];
             Host h;

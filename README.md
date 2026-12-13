@@ -35,7 +35,7 @@ The screenshots were taken with `--demo` (sample adapters, nothing is changed).
   <img src="docs/adapter-menu.png" alt="Adapter right-click menu with the Apply preset submenu" width="300">
 </p>
 
-- **Apply preset**: sets the adapter to a saved IPv4 configuration.
+- **Apply preset**: sets the adapter to a saved IPv4 configuration. Hovering a preset shows its configuration (IP, mask, gateway, DNS).
 - **Save IPv4 config as preset...**: stores the current configuration under a name.
 - **Hidden**: leaves the adapter out of the list (the eye button in the bottom bar shows it again).
 - **Refresh**: reads all adapters again.
@@ -82,7 +82,7 @@ The screenshots were taken with `--demo` (sample adapters, nothing is changed).
   <img src="docs/scan-menu.png" alt="Scan menu on an IP address" width="367">
 </p>
 
-- The magnifier next to an IP address scans its subnet (/24 or smaller): ARP, ping or a TCP port.
+- The magnifier next to an IP address scans its subnet (up to /20; above /24 the menu notes that it takes longer): ARP, ping or a TCP port.
 - Built in: no nmap, no Npcap, no administrator rights.
 - The bottom bar shows the progress. The magnifier turns into X while the scan runs; stopping keeps the hosts found so far.
 
